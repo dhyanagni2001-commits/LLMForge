@@ -8,6 +8,18 @@ LLMForge is a small research project about making large language models run fast
 2. **Try faster versions.** A CUDA kernel combines residual addition and RMSNorm into one GPU operation. A Triton kernel computes attention in tiles to avoid storing the full attention matrix. A separate Apache TVM experiment tests whether a compiler can combine the normalization steps automatically.
 3. **Measure the impact.** A tiny transformer compares outputs with the custom operations enabled. Benchmark scripts measure individual GPU operations and compare response times for standard vLLM, vLLM with the custom normalization kernel, and SGLang.
 
+```mermaid
+flowchart TD
+    Reference["PyTorch reference"] --> Check["Check that outputs match"]
+    Kernels["CUDA and Triton GPU kernels"] --> Check
+    Compiler["TVM compiler experiment"] --> Check
+    Check --> Model["Compare tiny transformer outputs"]
+    Check --> Timing["Measure individual GPU operations"]
+    Kernels --> Custom["vLLM with custom normalization"]
+    Custom --> Serving["Compare response times"]
+    Baselines["Standard vLLM and SGLang"] --> Serving
+```
+
 The CPU tests and TVM compiler checks have passed. GPU correctness, live serving, and performance measurements still need an NVIDIA GPU. There are no published speedup results yet.
 
 ## Try it on your computer
