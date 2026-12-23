@@ -39,6 +39,8 @@ def run_tiny(args):
     dtype = getattr(torch, args.dtype)
     model = TinyTransformer(Config()).to(args.device, dtype).eval()
     tokens = torch.tensor([list(args.prompt.encode())[:64]], device=args.device)
+    if tokens.shape[1] == 0:
+        raise SystemExit("--prompt must not be empty")
     with torch.no_grad():
         ref_logits = model(tokens)
         ref_out = model.generate(tokens, args.max_new_tokens)
@@ -64,6 +66,15 @@ def main():
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--custom", action="store_true", help="TinyTransformer: compare custom kernels")
     args = p.parse_args()
+    if not hasattr(torch, args.dtype) or getattr(torch, args.dtype) not in (
+            torch.float16, torch.bfloat16, torch.float32):
+        p.error("dtype must be one of: float16, bfloat16, float32")
+    if args.max_new_tokens < 0:
+        p.error("max-new-tokens must be non-negative")
+    if args.custom and args.model:
+        p.error("--custom is supported only by the built-in TinyTransformer")
+    if args.custom and not str(args.device).startswith("cuda"):
+        p.error("--custom requires a CUDA device")
     run_hf(args) if args.model else run_tiny(args)
 
 

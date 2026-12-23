@@ -25,9 +25,19 @@ def cuda_time_ms(fn, warmup: int, iterations: int):
 
 
 def summarize(times):
+    if not times:
+        raise ValueError("at least one timing sample is required")
     s = sorted(times)
-    return {"median_ms": statistics.median(s), "p10_ms": s[len(s) // 10],
-            "p90_ms": s[(9 * len(s)) // 10], "stdev_ms": statistics.pstdev(s), "n": len(s)}
+
+    def percentile(p):
+        # Linear interpolation matches the conventional inclusive sample percentile.
+        position = (len(s) - 1) * p
+        lo = int(position)
+        hi = min(lo + 1, len(s) - 1)
+        return s[lo] + (s[hi] - s[lo]) * (position - lo)
+
+    return {"median_ms": statistics.median(s), "p10_ms": percentile(0.1),
+            "p90_ms": percentile(0.9), "stdev_ms": statistics.pstdev(s), "n": len(s)}
 
 
 def environment():

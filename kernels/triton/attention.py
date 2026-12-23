@@ -73,6 +73,8 @@ def triton_attention(q, k, v, causal: bool = True, sm_scale: float = None,
         raise RuntimeError("triton is not installed")
     if not (q.is_cuda and k.is_cuda and v.is_cuda):
         raise ValueError("inputs must be CUDA tensors")
+    if not (q.device == k.device == v.device):
+        raise ValueError("q, k, v must be on the same CUDA device")
     if q.dim() != 4 or q.shape != k.shape or q.shape != v.shape:
         raise ValueError("q, k, v must share shape (batch, heads, seq, head_dim)")
     if q.dtype not in (torch.float16, torch.bfloat16, torch.float32) or \
@@ -81,6 +83,12 @@ def triton_attention(q, k, v, causal: bool = True, sm_scale: float = None,
     b, h, n, d = q.shape
     if d not in SUPPORTED_HEAD_DIMS:
         raise ValueError(f"head_dim {d} not in {SUPPORTED_HEAD_DIMS}")
+    if block_m <= 0 or block_n <= 0 or block_m & (block_m - 1) or block_n & (block_n - 1):
+        raise ValueError("block_m and block_n must be positive powers of two")
+    if sm_scale is not None and not math.isfinite(sm_scale):
+        raise ValueError("sm_scale must be finite")
+    if b == 0 or h == 0 or n == 0:
+        return torch.empty_like(q)
     q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
     o = torch.empty_like(q)
     sm_scale = sm_scale if sm_scale is not None else 1.0 / math.sqrt(d)

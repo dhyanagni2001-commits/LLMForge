@@ -30,6 +30,8 @@ def _supported(layer, x, residual):
     w = layer.weight
     return (residual is not None and x.is_cuda and x.is_contiguous() and residual.is_contiguous()
             and x.dtype == residual.dtype == w.dtype and x.shape == residual.shape
+            and x.device == residual.device == w.device and w.is_contiguous()
+            and w.ndim == 1 and x.ndim >= 1 and w.numel() == x.shape[-1]
             and getattr(layer, "variance_size_override", None) is None)
 
 
@@ -63,8 +65,12 @@ def uninstall():
         _ORIGINAL = None
 
 
-def stats():
-    return dict(_STATS)
+def stats(reset=False):
+    """Return execution counters; optionally reset them after reading."""
+    result = dict(_STATS)
+    if reset:
+        _STATS.update(custom=0, fallback=0)
+    return result
 
 
 if os.environ.get("LLMFORGE_VLLM_PATCH") == "1":

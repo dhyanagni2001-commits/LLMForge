@@ -100,3 +100,14 @@ def test_triton_rejects_unsupported(bad):
         q = k = v = q.double()
     with pytest.raises(ValueError):
         triton_attention(q, k, v)
+
+
+@gpu
+def test_triton_empty_sequence_and_invalid_launch_options():
+    q = torch.empty(1, 2, 0, 64, device="cuda", dtype=torch.float16)
+    assert triton_attention(q, q, q).shape == q.shape
+    nonempty = torch.randn(1, 2, 8, 64, device="cuda", dtype=torch.float16)
+    with pytest.raises(ValueError, match="powers of two"):
+        triton_attention(nonempty, nonempty, nonempty, block_m=48)
+    with pytest.raises(ValueError, match="finite"):
+        triton_attention(nonempty, nonempty, nonempty, sm_scale=float("nan"))

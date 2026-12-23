@@ -4,6 +4,8 @@
 #include <cuda_fp16.h>
 #include <torch/extension.h>
 
+#include <cmath>
+
 #include "fused_add_rmsnorm.h"
 
 namespace {
@@ -17,6 +19,8 @@ std::vector<torch::Tensor> fused_add_rmsnorm(torch::Tensor x, torch::Tensor r, t
   TORCH_CHECK(x.sizes() == r.sizes(), "x and r must have the same shape");
   TORCH_CHECK(x.dim() >= 1 && w.dim() == 1 && w.size(0) == x.size(-1),
               "w must be 1-D with size equal to x.size(-1)");
+  TORCH_CHECK(x.size(-1) > 0, "the normalized dimension must be non-empty");
+  TORCH_CHECK(std::isfinite(eps) && eps > 0, "eps must be finite and positive");
   TORCH_CHECK(x.is_contiguous() && r.is_contiguous() && w.is_contiguous(),
               "inputs must be contiguous");
 

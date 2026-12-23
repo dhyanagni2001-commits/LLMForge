@@ -99,3 +99,18 @@ def test_cuda_rejects_invalid(kernel, bad):
         x = torch.randn(64, 4, device="cuda").t()
     with pytest.raises(RuntimeError):
         kernel(x, r, w)
+
+
+@cuda
+@pytest.mark.parametrize("eps", [0.0, -1e-6, float("nan"), float("inf")])
+def test_cuda_rejects_invalid_epsilon(kernel, eps):
+    x, r, w = make(4, 64, torch.float32, "cuda")
+    with pytest.raises(RuntimeError, match="eps"):
+        kernel(x, r, w, eps)
+
+
+@cuda
+def test_cuda_rejects_empty_normalized_dimension(kernel):
+    x = torch.empty(2, 0, device="cuda")
+    with pytest.raises(RuntimeError, match="non-empty"):
+        kernel(x, x, torch.empty(0, device="cuda"))

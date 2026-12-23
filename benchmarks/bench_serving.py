@@ -1,14 +1,14 @@
 """Serving benchmark against any OpenAI-compatible server (vLLM, SGLang).
 
-Uses the streaming /completions endpoint. Token timing: each streamed chunk's text is counted
-by the server-reported usage when available (stream_options.include_usage); TTFT is the time
-to the first non-empty chunk, ITL is the gap between subsequent non-empty chunks divided by
-the tokens in that chunk (1 for vLLM/SGLang streaming in practice). Actual output token
-counts come from the final usage block, not from the requested max_tokens.
+Uses the streaming /completions endpoint. TTFT is the time to the first non-empty event.
+ITL is the gap between non-empty streaming events, which is a token-latency proxy when the
+server emits one token per event (the usual vLLM/SGLang behavior). Actual output token counts
+come from the final usage block when the server provides one, not from requested max_tokens.
 """
 import argparse
 import asyncio
 import json
+import math
 import random
 import statistics
 import time
@@ -31,15 +31,26 @@ async def one_request(session, url, model, prompt, max_tokens):
         async with session.post(f"{url}/completions", json=payload) as resp:
             if resp.status != 200:
                 return {"ok": False, "status": resp.status}
-            async for raw in resp.content:
-                line = raw.decode().strip()
+            buffer = ""
+
+            def consume(line):
+                nonlocal usage
+                line = line.rstrip("\r").strip()
                 if not line.startswith("data:") or line == "data: [DONE]":
-                    continue
-                data = json.loads(line[5:])
+                    return
+                data = json.loads(line[5:].strip())
                 if data.get("usage"):
                     usage = data["usage"]
                 if data.get("choices") and data["choices"][0].get("text"):
                     chunk_times.append(time.perf_counter())
+
+            async for raw in resp.content:
+                buffer += raw.decode("utf-8")
+                while "\n" in buffer:
+                    line, buffer = buffer.split("\n", 1)
+                    consume(line)
+            if buffer:
+                consume(buffer)
     except Exception as e:
         return {"ok": False, "error": str(e)[:200]}
     end = time.perf_counter()
@@ -53,12 +64,20 @@ async def one_request(session, url, model, prompt, max_tokens):
 
 
 def pct(xs, p):
+    """Nearest-rank percentile (p in [0, 100]), suitable for latency SLO reporting."""
     xs = sorted(xs)
-    return xs[min(len(xs) - 1, int(p / 100 * len(xs)))] if xs else None
+    if not xs:
+        return None
+    if not 0 <= p <= 100:
+        raise ValueError("percentile must be between 0 and 100")
+    return xs[max(0, math.ceil(p / 100 * len(xs)) - 1)]
 
 
 async def run_level(url, model, prompts, max_tokens, concurrency):
     import aiohttp
+
+    if concurrency < 1:
+        raise ValueError("concurrency must be at least 1")
 
     sem = asyncio.Semaphore(concurrency)
     timeout = aiohttp.ClientTimeout(total=None)
@@ -98,11 +117,19 @@ def main():
     p.add_argument("--label", default="", help="e.g. vllm-baseline, vllm-custom, sglang")
     p.add_argument("--output", default="results/serving.json")
     args = p.parse_args()
+    if args.requests < 1 or args.warmup_requests < 0:
+        p.error("requests must be positive and warmup-requests must be non-negative")
+    if args.input_tokens < 1 or args.output_tokens < 1:
+        p.error("input-tokens and output-tokens must be positive")
+    if any(c < 1 for c in args.concurrency):
+        p.error("concurrency values must be positive")
 
     rng = random.Random(args.seed)
+    warmup_prompts = [make_prompt(args.input_tokens, rng) for _ in range(args.warmup_requests)]
     prompts = [make_prompt(args.input_tokens, rng) for _ in range(args.requests)]
     url = args.base_url.rstrip("/")
-    asyncio.run(run_level(url, args.model, prompts[:args.warmup_requests], args.output_tokens, 1))
+    if warmup_prompts:
+        asyncio.run(run_level(url, args.model, warmup_prompts, args.output_tokens, 1))
     results = {"config": vars(args), "env": environment(), "levels": []}
     for c in args.concurrency:
         lvl = asyncio.run(run_level(url, args.model, prompts, args.output_tokens, c))

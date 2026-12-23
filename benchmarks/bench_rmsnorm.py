@@ -20,7 +20,7 @@ def eager(x, r, w, eps):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--dtype", default="float16")
+    p.add_argument("--dtype", choices=("float16", "bfloat16", "float32"), default="float16")
     p.add_argument("--rows", type=int, nargs="+", default=[1, 32, 256])
     p.add_argument("--hidden-sizes", type=int, nargs="+", default=[768, 2048, 4096])
     p.add_argument("--eps", type=float, default=1e-6)
@@ -29,6 +29,12 @@ def main():
     p.add_argument("--no-compile", action="store_true")
     p.add_argument("--output", default="results/rmsnorm.json")
     args = p.parse_args()
+    if args.warmup < 0 or args.iterations < 1:
+        p.error("warmup must be non-negative and iterations must be positive")
+    if any(v < 1 for v in args.rows + args.hidden_sizes):
+        p.error("rows and hidden-sizes must be positive")
+    if args.eps <= 0:
+        p.error("eps must be positive")
     if not torch.cuda.is_available():
         raise SystemExit("CUDA GPU required")
 

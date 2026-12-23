@@ -40,7 +40,7 @@ def baselines(causal):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--dtype", default="float16")
+    p.add_argument("--dtype", choices=("float16", "bfloat16", "float32"), default="float16")
     p.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 4])
     p.add_argument("--seq-lengths", type=int, nargs="+", default=[128, 512, 2048])
     p.add_argument("--heads", type=int, default=16)
@@ -50,6 +50,12 @@ def main():
     p.add_argument("--iterations", type=int, default=200)
     p.add_argument("--output", default="results/attention.json")
     args = p.parse_args()
+    if args.warmup < 0 or args.iterations < 1:
+        p.error("warmup must be non-negative and iterations must be positive")
+    if any(v < 1 for v in args.batch_sizes + args.seq_lengths):
+        p.error("batch-sizes and seq-lengths must be positive")
+    if args.heads < 1 or args.head_dim < 1:
+        p.error("heads and head-dim must be positive")
     if not torch.cuda.is_available():
         raise SystemExit("CUDA GPU required")
 

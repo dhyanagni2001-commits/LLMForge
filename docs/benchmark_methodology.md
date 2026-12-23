@@ -16,9 +16,10 @@
 
 ## Serving benchmarks (`bench_serving.py`)
 - Same prompts (seeded), `temperature=0`, `ignore_eos=true`, fixed max_tokens per run.
-- Streaming `/v1/completions`. TTFT = request start to first non-empty chunk; ITL = gaps
-  between non-empty chunks; output token counts from the server's final `usage` block.
-- Warmup requests are sent and discarded before each run.
+- Streaming `/v1/completions`. TTFT = request start to first non-empty event. Reported ITL is
+  the gap between non-empty events, a token-latency proxy when the server emits one token per
+  event. Output token counts come from the server's final `usage` block when available.
+- Separate seeded warmup prompts are sent and discarded before measured concurrency levels.
 - Reported per concurrency level: p50/p95 TTFT, ITL, end-to-end; output and request
   throughput; completed/failed counts.
 - Matched configs: use `runtimes/sglang_runner.py`, which prints the equivalent vLLM command

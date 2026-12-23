@@ -8,7 +8,12 @@ version = "0.1.0"
 description = "GPU kernels, compiler optimizations, and reproducible benchmarks for LLM inference."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["torch>=2.1", "numpy"]
+dependencies = [
+  "torch>=2.1; platform_system != 'Darwin'",
+  # 2.16.0 aborts during import on macOS 27; 2.14.1 is the verified CPU version.
+  "torch>=2.1,<2.16; platform_system == 'Darwin'",
+  "numpy",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
