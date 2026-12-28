@@ -55,9 +55,18 @@ python -m pip install -e '.[serving]'
 python -m benchmarks.bench_serving --base-url http://localhost:8000/v1 --model MODEL
 ```
 
-No local GPU? Import [notebooks/kaggle.ipynb](notebooks/kaggle.ipynb) into Kaggle, select **GPU T4 x2**, and turn internet on. It runs the correctness tests, kernel benchmarks, and a standard-versus-custom vLLM comparison on one T4. It has not been validated on Kaggle yet and does not cover SGLang.
-
 Use the same model revision, hardware, and workload when comparing servers. The [architecture notes](docs/architecture.md) describe the vLLM adapter and how to check whether it runs the custom kernel. The [benchmark methodology](docs/benchmark_methodology.md) explains what the measurements mean, and the [profiling guide](docs/profiling.md) shows how to inspect GPU execution.
+
+## Run on Kaggle
+
+If you do not have an NVIDIA GPU, use [notebooks/kaggle.ipynb](notebooks/kaggle.ipynb). It runs the correctness tests, both kernel benchmarks, and a comparison of standard vLLM with the custom normalization kernel.
+
+1. In a new Kaggle notebook, choose **File > Import Notebook** and enter `https://github.com/dhyanagni2001-commits/LLMForge/blob/main/notebooks/kaggle.ipynb`.
+2. Set the accelerator to **GPU T4 x2** and turn internet on. The notebook uses one of the two GPUs.
+3. Run the cells in order. Setup stops if the CUDA kernel does not compile, and the serving step fails if the custom kernel never runs.
+4. Download `results.zip` from the Output panel before the session ends.
+
+The notebook has not been validated on Kaggle yet. It does not cover SGLang, and Triton bfloat16 tests skip on a T4. Its serving results use float16 with CUDA graphs disabled, so they do not predict speedups on newer GPUs.
 
 ## Where to look
 
@@ -65,6 +74,7 @@ Use the same model revision, hardware, and workload when comparing servers. The 
 - [kernels/](kernels/) contains the CUDA and Triton implementations.
 - [compiler/tvm/](compiler/tvm/) contains the compiler experiment.
 - [runtimes/](runtimes/) and [benchmarks/](benchmarks/) contain the inference and measurement tools.
+- [notebooks/](notebooks/) contains the Kaggle GPU notebook.
 - [tests/](tests/) contains the correctness tests.
 
 ## License
