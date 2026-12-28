@@ -55,6 +55,8 @@ python -m pip install -e '.[serving]'
 python -m benchmarks.bench_serving --base-url http://localhost:8000/v1 --model MODEL
 ```
 
+No local GPU? Import [notebooks/kaggle.ipynb](notebooks/kaggle.ipynb) into Kaggle, select **GPU T4 x2**, and turn internet on. It runs the correctness tests, kernel benchmarks, and a standard-versus-custom vLLM comparison on one T4. It has not been validated on Kaggle yet and does not cover SGLang.
+
 Use the same model revision, hardware, and workload when comparing servers. The [architecture notes](docs/architecture.md) describe the vLLM adapter and how to check whether it runs the custom kernel. The [benchmark methodology](docs/benchmark_methodology.md) explains what the measurements mean, and the [profiling guide](docs/profiling.md) shows how to inspect GPU execution.
 
 ## Where to look

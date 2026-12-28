@@ -1,4 +1,5 @@
 """Kernel entry points. The CUDA extension is JIT-built on first use via torch.utils.cpp_extension."""
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,7 +28,8 @@ def cuda_available() -> bool:
     try:
         load_cuda_extension()
         return True
-    except Exception:
+    except Exception as e:
+        warnings.warn(f"CUDA extension build failed: {e}", RuntimeWarning, stacklevel=2)
         return False
 
 

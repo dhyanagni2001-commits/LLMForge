@@ -40,8 +40,11 @@ def _forward_cuda(self, x, residual=None):
         _STATS["fallback"] += 1
         return _ORIGINAL(self, x, residual)
     import kernels
-    _STATS["custom"] += 1
     y, z = kernels.fused_add_rmsnorm(x, residual, self.weight.data, self.variance_epsilon)
+    _STATS["custom"] += 1
+    if _STATS["custom"] == 1:
+        # Server logs have no other evidence that the patch reached the engine process.
+        print("LLMForge: custom RMSNorm kernel active", file=sys.stderr, flush=True)
     return y, z
 
 
